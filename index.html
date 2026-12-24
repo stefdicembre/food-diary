@@ -75,8 +75,9 @@ dialog::backdrop{background:#0008}dialog form{padding:20px 16px calc(24px + env(
 #install{background:var(--ink);color:var(--bg);padding:12px 16px;font-size:15px}body{padding-top:env(safe-area-inset-top,0px)}
 #warn{background:var(--red);color:var(--onred);padding:10px 16px;font-size:15px}
 .ask{border:1.5px solid var(--ink);border-radius:14px;padding:14px}.ask+.ask{margin-top:10px}.ask p{overflow-wrap:anywhere}.ask .row{margin-top:10px}.ask .row button{flex:1}
-li .ent{padding-bottom:4px}li+li{margin-top:6px}.rate{margin:0 0 6px 66px;text-align:left;min-height:44px;padding:6px 12px;font-size:15px;font-weight:500}.rate.ok{background:var(--pod);border-color:transparent}.rate.no{background:var(--tom);border-color:transparent}
+li .ent{padding-bottom:4px}li+li{margin-top:6px}.rate{margin:6px 0 6px 66px;text-align:left;min-height:44px;padding:6px 12px;font-size:15px;font-weight:500}.rate.ok{background:var(--pod);border-color:transparent}.rate.no{background:var(--tom);border-color:transparent}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.two button{min-height:54px;font-size:17px}
+.fc{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.fc span{font-size:14px;line-height:1.3;font-weight:500;padding:4px 10px;border-radius:14px;background:var(--line);color:var(--ink)}.fc span.g{background:transparent;border:1.5px dashed var(--soft);padding:3px 9px}.pod .fc span{background:var(--field)}.pod .fc span.g{background:transparent;border-color:var(--ink)}
 details{border-top:1.5px solid var(--line);padding:6px 0}summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}details>*+*{margin-bottom:10px}details ul li{padding:4px 0}
 </style></head><body>
 <p id="install" hidden>Add this to your Home Screen before you log anything: tap the Share button, then Add to Home Screen, and open it from there. A diary started here in Safari stays in Safari.</p>
@@ -88,6 +89,7 @@ details{border-top:1.5px solid var(--line);padding:6px 0}summary{min-height:44px
   <div class="top"><h1>What have you had?</h1></div>
   <form id="ff" class="stack">
    <textarea id="ftext" rows="2" aria-label="What you ate or drank" placeholder="e.g. cheese and onion toastie, tea with milk"></textarea>
+   <div id="fprev" aria-live="polite" hidden></div>
    <div class="row tight" id="fwhen" role="group" aria-label="When you had it"></div>
    <input type="datetime-local" id="fat" aria-label="Time you had it" hidden>
    <button class="go" style="width:100%;min-height:54px;font-size:18px">Add food or drink</button>
@@ -148,7 +150,7 @@ const addH=(w,h)=>wall(new Date(ms(w)+h*H));
 const shiftDay=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return dayOf(wall(x))};
 
 // ---- foods
-const norm=s=>{s=String(s).toLowerCase().replace(/\bbraod\b/g,'broad').replace(/[^\p{L}\p{N}%&' -]/gu,' ').replace(/\s+/g,' ').trim();
+const norm=s=>{s=String(s).toLowerCase().replace(/\bbraod\b/g,'broad').replace(/\bbread toast(ed)?\b/g,'bread').replace(/[^\p{L}\p{N}%&' -]/gu,' ').replace(/\s+/g,' ').trim();
  for(let o='';o!==s;){o=s;s=s.replace(/^(a|an|the|some|my|with|plus|and|of|half|\d+\w{0,2}|(bowl|cup|mug|glass|slice|piece|bit|handful|can|tin|pint)(e?s)? of)\s+/,'')}
  if(/(hummus|couscous|asparagus|molasses|citrus|swiss|watercress|octopus)$/.test(s))return s;
  return s.replace(/(tomato|potato|mango)es$/,'$1').replace(/(ch|sh|x|ss)es$/,'$1').replace(/([^aeiou])ies$/,'$1y').replace(/([^su' ])s$/,'$1')};
@@ -162,7 +164,7 @@ const DISH=[[/\b(toastie|sandwich|sarnie|butty|bap|burger|panini)\b/,'bread'],[/
 [/\bcoleslaw\b/,'cabbage,carrot,onion,mayonnaise'],[/\bcauliflower cheese\b/,'cauliflower,cheese,milk'],[/\brisotto\b/,'rice,onion,cheese'],[/\bminestrone\b/,'bean,pasta,onion,celery,carrot,tomato'],[/\bfajita|burrito\b/,'wrap,onion,pepper'],[/\bburrito\b/,'bean,rice'],[/\blatte|cappuccino|flat white|custard|hot chocolate\b/,'milk'],[/\bbeans on toast\b/,'baked bean,toast'],[/\btrail mix\b/,'raisin,nut']];
 const NOSPLIT=/^(spring|swiss|bread|fish|cottage|shepherd'?s?|mince|pork|christmas|fruit|rice|oat|fried|egg fried|tomato|barbecue|bbq|soy|bread) (roll|pie|cake|rice|sauce)$/;
 function expand(t){const said=[],lik=[],low=String(t).toLowerCase();
- for(const n of split(t)){const m=!NOSPLIT.test(n)&&n.match(/^(.+) (toastie|sandwich|sarnie|butty|bap|burger|soup|curry|pasta|salad|omelette|pie|roll|wrap|pizza|stew|risotto|casserole|cake)$/);for(const x of m?[norm(m[1]),m[2]]:[n])if(x&&!said.includes(x))said.push(x)}
+ for(const n of split(t)){const m=!NOSPLIT.test(n)&&n.match(/^(.+) (toastie|sandwich|sarnie|butty|bap|burger|soup|curry|pasta|salad|omelette|pie|roll|wrap|pizza|stew|risotto|casserole|cake)$/);for(const x of m?[norm(m[1]),/^(toastie|sandwich|sarnie|butty|bap)$/.test(m[2])?'bread':m[2]]:[n])if(x&&!said.includes(x))said.push(x)}
  for(const[re,l]of DISH)if(re.test(low))for(const x of l.split(','))if(!said.includes(x)&&!lik.includes(x))lik.push(x);
  return[...said.map(n=>({n})),...lik.map(n=>({n,g:true}))].slice(0,30)}
 // Hints only: groups of foods known for fermenting in the gut (after Monash University's published lists)
@@ -252,6 +254,10 @@ function when(key,input){const w=WHEN.find(x=>x[0]===S[key]);if(w[0]==='pick')re
 for(const[b,k,i]of[['fwhen','fw','fat'],['swhen','sw','sat']]){$(b).onclick=e=>{const w=e.target.dataset.w;if(!w)return;S[k]=w;if(w==='pick'&&!$(i).value)$(i).value=wall();whens(b,k,i)};whens(b,k,i)}
 
 // ---- food
+const foodChips=l=>`<div class="fc">${l.map(i=>`<span class="${i.g?'g':''}">${esc(i.n)}${i.g?'?':''}</span>`).join('')}</div>`;
+const countFoods=l=>{const n=l.filter(i=>!i.g).length;return n===1?'1 food':n+' foods'};
+// shows, while typing, how the entry will be split
+function preview(){const t=$('ftext').value.trim(),l=t?items({items:(known(t)||{items:expand(t)}).items}):[];$('fprev').hidden=!l.length;$('fprev').innerHTML=l.length?`<span class="soft">Counts as ${countFoods(l)}:</span>${foodChips(l)}`:''}
 const known=t=>S.meals.filter(m=>!m.pending&&norm(m.text)===norm(t)).sort((a,b)=>a.at<b.at?1:-1)[0];
 async function addMeal(text,at){const k=known(text),ref=db&&db.collection('meals').doc();
  const m={text:text.trim().slice(0,400),at,items:k?items(k).map(i=>i.g?{n:i.n,g:true}:{n:i.n}):expand(text),pending:!k&&!!sample&&!sampleOff,made:wall()};
@@ -266,8 +272,8 @@ async function enrich(ref,m){if(!sample||sampleOff)return write(()=>ref.update({
   await write(()=>ref.update(said.length?{items:[...said.map(n=>({n})),...lik.map(n=>({n,g:true}))].slice(0,30),pending:false}:{pending:false}))}
  catch(e){if(e&&(e.code==='not_granted'||e.code==='capability_disabled'))sampleOff=true;const cur=S.meals.find(x=>x.id===ref.id);if(cur)write(()=>ref.update({pending:false}))}}
 $('ff').onsubmit=async e=>{e.preventDefault();const t=$('ftext').value.trim(),at=when('fw','fat');if(!t){$('ftext').focus();return toast('Type what you had first.')}if(!at)return toast('Pick the time first.');if(at>addH(wall(),1))return toast('That time is in the future.');
- const b=$('ff').querySelector('.go');b.disabled=true;const ok=await addMeal(t,at);b.disabled=false;if(ok){$('ftext').value='';store.set('draft','');S.fw='now';$('fat').value='';whens('fwhen','fw','fat');$('ftext').blur();setTimeout(()=>$('asks').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}),120)}};
-$('ftext').value=store.get('draft')||'';$('ftext').oninput=()=>store.set('draft',$('ftext').value);
+ const b=$('ff').querySelector('.go');b.disabled=true;const ok=await addMeal(t,at);b.disabled=false;if(ok){$('ftext').value='';preview();store.set('draft','');S.fw='now';$('fat').value='';whens('fwhen','fw','fat');$('ftext').blur();setTimeout(()=>$('asks').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}),120)}};
+$('ftext').value=store.get('draft')||'';$('ftext').oninput=()=>{store.set('draft',$('ftext').value);preview()};
 $('usuals').onclick=e=>{const b=e.target.closest('button');if(!b)return;const at=when('fw','fat');if(!at)return toast('Pick the time first.');addMeal(b.dataset.x,at).then(ok=>{if(ok){S.fw='now';whens('fwhen','fw','fat')}})};
 
 // ---- symptoms
@@ -309,7 +315,7 @@ function rateBtn(m){const f=felt(m,S.symptoms),a=after(m,S.symptoms);
  const t=!f?(a.length?`${symText(a[0])} began ${gap(m.at,a[0].at)}. Was it this?`:'How did you feel after it?'):f.v==='fine'?'Felt fine':`${symText(f.l[0])}, ${gap(m.at,f.l[0].at)}`;
  return`<button class="rate ${!f?'':f.v==='fine'?'ok':'no'}" data-r="${esc(m.id)}">${esc(t)}</button>`}
 function asks(){const now=wall(),lo=addH(now,-72);const l=S.meals.filter(m=>!felt(m,S.symptoms)&&!S.skip.includes(m.id)&&(m.id===S.fresh||(m.at>=lo&&m.at<=addH(now,-2)))).sort((a,b)=>(b.id===S.fresh)-(a.id===S.fresh)||(a.at<b.at?1:-1));
- $('asks').hidden=!l.length;$('asks').innerHTML=l.length?`<h2 style="margin-bottom:12px">How did you feel after it?</h2>${l.slice(0,3).map(m=>`<div class="ask"><p><b>${esc(m.text)}</b><br><span class="soft">${esc(whenText(m))}${m.id===S.fresh&&m.at>addH(now,-2)?'. Too soon to say? It will wait here.':''}</span></p><div class="row"><button data-f="fine" data-m="${esc(m.id)}">Fine</button><button data-f="bad" data-m="${esc(m.id)}">Not great</button></div></div>`).join('')}${l.length>3?`<p class="soft" style="margin-top:10px">${l.length-3} more to rate in your Diary.</p>`:''}`:''}
+ $('asks').hidden=!l.length;$('asks').innerHTML=l.length?`<h2 style="margin-bottom:12px">How did you feel after it?</h2>${l.slice(0,3).map(m=>`<div class="ask"><p><b>${esc(m.text)}</b><br><span class="soft">${esc(whenText(m))}${m.id===S.fresh&&m.at>addH(now,-2)?'. Too soon to say? It will wait here.':''}</span></p>${m.id===S.fresh?`<p class="soft" style="margin-top:8px">Logged as ${countFoods(items(m))}:</p>`:''}${foodChips(items(m))}${m.id===S.fresh?`<button class="link" data-e="meals/${esc(m.id)}">Change these foods</button>`:''}<div class="row"><button data-f="fine" data-m="${esc(m.id)}">Fine</button><button data-f="bad" data-m="${esc(m.id)}">Not great</button></div></div>`).join('')}${l.length>3?`<p class="soft" style="margin-top:10px">${l.length-3} more to rate in your Diary.</p>`:''}`:''}
 const setFelt=(id,f)=>write(()=>db.doc('meals/'+id).update({felt:f}));
 async function markFine(m){const was=m.felt||null;if(await setFelt(m.id,{v:'fine',made:wall()}))toast('Saved as fine',()=>setFelt(m.id,was))}
 $('asks').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=S.meals.find(x=>x.id===b.dataset.m);if(!m)return;b.dataset.f==='fine'?markFine(m):feel(m,'bad')};
@@ -354,7 +360,7 @@ const hintOf=m=>[...new Set(items(m).flatMap(i=>fams(i.n)))];
 const clock=x=>(x.approx?'~':'')+x.at.slice(11,16);
 function dur(s){if(!s.end)return ms(s.at)>Date.now()-72*H?'still going':'end not logged';const h=(ms(s.end)-ms(s.at))/H;return h<1?'under an hour':h<36?`lasted ${Math.round(h)} hour${Math.round(h)===1?'':'s'}`:`lasted ${Math.round(h/24)} days`}
 function row(x){if(x.sev)return`<li><button class="ent" data-e="symptoms/${esc(x.id)}"><time>${clock(x)}</time><span><b class="sy">${esc(x.types.join(', '))}, ${SEV[x.sev].toLowerCase()}</b><small>${dur(x)}${x.approx?', time is approximate':''}${x.note?'. '+esc(x.note):''}</small></span></button></li>`;
- const it=items(x);return`<li><button class="ent" data-e="meals/${esc(x.id)}"><time>${clock(x)}</time><span><b>${esc(x.text)}</b><small>${x.pending?'Working out the ingredients…':it.map(i=>esc(i.n)+(i.g?'?':'')).join(', ')}${x.approx?'. Time is approximate':''}</small></span></button>${rateBtn(x)}</li>`}
+ const it=items(x);return`<li><button class="ent" data-e="meals/${esc(x.id)}"><time>${clock(x)}</time><span><b>${esc(x.text)}</b>${x.approx?'<small>Time is approximate</small>':''}${x.pending?'<small>Working out the ingredients…</small>':foodChips(it)}</span></button>${rateBtn(x)}</li>`}
 function entries(){return[...S.meals,...S.symptoms].sort((a,b)=>a.at<b.at?1:-1)}
 function lists(){asks();const all=entries(),d=today(),t=all.filter(x=>dayOf(x.at)===d);
  $('todaylist').innerHTML=!S.ready?'<p class="soft">Loading…</p>':t.length?`<ul>${t.map(row).join('')}</ul>`:'<p class="soft" style="margin-top:6px">Nothing logged yet today.</p>';
@@ -372,7 +378,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)
 // ---- edit sheet
 function edit(path){const[c,id]=path.split('/'),x=S[c].find(m=>m.id===id);if(!x)return;const food=c==='meals',dl=$('dlg');document.body.append($('toast'));let its=food?items(x):[],types=food?[]:[...x.types],sev=x.sev;
  dl.innerHTML=`<form class="stack"><h2>${food?'Food or drink':'Symptoms'}</h2>
- ${food?`<div><label class="lab" for="e-text">What you had</label><textarea id="e-text" rows="2">${esc(x.text)}</textarea></div><div><span class="lab">Ingredients. Tap one to remove it.</span><div class="chips" id="e-chips"></div><p class="soft" id="e-hint" style="margin-top:8px"></p></div><div><label class="lab" for="e-add">Add an ingredient</label><div style="display:flex;gap:8px"><input id="e-add" autocomplete="off"><button type="button" id="e-addb">Add</button></div></div>`
+ ${food?`<div><label class="lab" for="e-text">What you had</label><textarea id="e-text" rows="2">${esc(x.text)}</textarea></div><div><span class="lab">Foods, each tracked on its own. Tap one to remove it.</span><div class="chips" id="e-chips"></div><p class="soft" id="e-hint" style="margin-top:8px"></p></div><div><label class="lab" for="e-add">Add a food</label><div style="display:flex;gap:8px"><input id="e-add" autocomplete="off"><button type="button" id="e-addb">Add</button></div></div>`
  :`<div class="row" id="e-types"></div><div class="three" id="e-sev"></div>`}
  <div><label class="lab" for="e-at">${food?'When':'Started'}</label><input type="datetime-local" id="e-at" value="${esc(x.at)}"></div>
  ${food?'':`<div><label class="lab" for="e-end">Stopped (leave empty if still going)</label><input type="datetime-local" id="e-end" value="${esc(x.end||'')}"></div><div><label class="lab" for="e-note">Note</label><input id="e-note" value="${esc(x.note||'')}"></div>`}
@@ -438,7 +444,7 @@ let q=0;function render(){if(q)return;q=requestAnimationFrame(()=>{q=0;lists();i
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 const h=window.claude?.hot;h?.snapshot?.(()=>({t:S.tab,f:$('ftext').value,cd:S.ciDay,ci:S.ci}));
 $('dlg').addEventListener('close',()=>document.body.append($('toast')));
-const boot=d=>{if(d.f)$('ftext').value=d.f;if(d.cd){S.ciDay=d.cd;S.ci=d.ci||{}}tab(d.t||'today');render()};
+const boot=d=>{if(d.f)$('ftext').value=d.f;if(d.cd){S.ciDay=d.cd;S.ci=d.ci||{}}tab(d.t||'today');preview();render()};
 h?.ready?h.ready(d=>boot(d||{})):boot(h?.data||{});
 (async()=>{const slow=setTimeout(()=>warn("Can't reach your diary yet. Check your signal; it will keep trying."),12000);
  if(!window.claude?.use){clearTimeout(slow);warn('Open this from your Claude account to load your diary.');return}
